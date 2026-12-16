@@ -13,6 +13,7 @@ import org.desp.randomBox.crate.CrateHologramManager;
 import org.desp.randomBox.crate.CrateManager;
 import org.desp.randomBox.crate.CrateRepository;
 import org.desp.randomBox.crate.EcMigration;
+import org.desp.randomBox.crate.SpecialWeaponCompensationRevert;
 import org.desp.randomBox.crate.gui.CratePreviewGui;
 import org.jetbrains.annotations.NotNull;
 
@@ -22,6 +23,7 @@ import java.util.List;
 /**
  * 관리자 전용 상자 명령어.
  *  /보물상자 이전 [상자만]          EC 상자 설정과 유저 마일스톤을 옮긴다
+ *  /보물상자 특수무기보상철회      뽑기 기록으로 지급했던 특수무기 획득권을 보관함에서 되돌린다
  *  /보물상자 리로드                 crates.yml, 애니메이션, DB 상자 설정을 다시 읽는다
  *  /보물상자 목록                   상자 목록
  *  /보물상자 위치추가 <상자ID>      바라보는 블록을 상자로 지정한다
@@ -46,6 +48,7 @@ public class CrateAdminCommand implements CommandExecutor, TabCompleter {
         CrateManager manager = CrateManager.getInstance();
         switch (args[0]) {
             case "이전" -> EcMigration.run(sender, !(args.length > 1 && args[1].equals("상자만")));
+            case "특수무기보상철회" -> SpecialWeaponCompensationRevert.run(sender);
             case "리로드" -> {
                 manager.reload();
                 CrateHologramManager.getInstance().refreshAll();
@@ -147,6 +150,7 @@ public class CrateAdminCommand implements CommandExecutor, TabCompleter {
     private void sendUsage(CommandSender sender) {
         sender.sendMessage("§e[상자] 사용법");
         sender.sendMessage("§7 /보물상자 이전 [상자만] §f EC 상자 설정과 유저 마일스톤을 옮깁니다.");
+        sender.sendMessage("§7 /보물상자 특수무기보상철회 §f 뽑기 기록으로 지급했던 특수무기 획득권을 되돌립니다.");
         sender.sendMessage("§7 /보물상자 리로드 §f 설정과 상자 데이터를 다시 불러옵니다.");
         sender.sendMessage("§7 /보물상자 목록 §f 상자 목록을 봅니다.");
         sender.sendMessage("§7 /보물상자 위치추가 <상자ID> §f 바라보는 블록을 상자로 지정합니다.");
@@ -162,7 +166,7 @@ public class CrateAdminCommand implements CommandExecutor, TabCompleter {
             return result;
         }
         if (args.length == 1) {
-            for (String sub : new String[]{"이전", "리로드", "목록", "위치추가", "위치제거", "미리보기", "애니메이션"}) {
+            for (String sub : new String[]{"이전", "특수무기보상철회", "리로드", "목록", "위치추가", "위치제거", "미리보기", "애니메이션"}) {
                 if (sub.startsWith(args[0])) result.add(sub);
             }
         } else if (args.length == 2 && (args[0].equals("위치추가") || args[0].equals("미리보기") || args[0].equals("애니메이션"))) {

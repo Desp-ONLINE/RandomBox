@@ -10,6 +10,7 @@ import org.bukkit.inventory.ItemStack;
 import org.desp.randomBox.RandomBox;
 import org.desp.randomBox.boxUtils.BoxUtils;
 import org.desp.randomBox.boxUtils.DateUtils;
+import org.desp.randomBox.boxUtils.SpecialWeaponTicketMapper;
 import org.desp.randomBox.crate.opening.OpeningConfig;
 import org.desp.randomBox.crate.opening.OpeningSession;
 import org.desp.randomBox.database.ForcedRewardRepository;
@@ -192,8 +193,13 @@ public final class CrateOpenService {
         }
     }
 
-    /** 인벤토리에 넣고, 남는 아이템은 메일로 보낸다. */
-    public static void giveToInventory(Player player, String crateName, List<ItemStack> items) {
+    /** 특수무기는 획득권으로 보관함에 적립하고, 나머지는 인벤토리에 넣은 뒤 남는 아이템을 메일로 보낸다. */
+    public static void giveToInventory(Player player, String crateName, List<ItemStack> rewardItems) {
+        SpecialWeaponTicketMapper.StoreResult storeResult = SpecialWeaponTicketMapper.storeToStorage(player, rewardItems);
+        if (storeResult.hasStored() && player.isOnline()) {
+            player.sendMessage(ColorManager.format(SpecialWeaponTicketMapper.STORED_MESSAGE));
+        }
+        List<ItemStack> items = storeResult.rest;
         if (items.isEmpty()) {
             return;
         }

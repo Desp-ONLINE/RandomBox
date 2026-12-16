@@ -2,7 +2,10 @@ package org.desp.randomBox.boxUtils;
 
 import net.Indyuce.mmoitems.MMOItems;
 import net.Indyuce.mmoitems.api.Type;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.desp.randomBox.database.SpecialWeaponStorageRepository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,6 +28,9 @@ public class SpecialWeaponTicketMapper {
     private static final List<String> KEYS_LONGEST_FIRST = new ArrayList<>();
 
     private static final String WEAPON_ID_PREFIX = "특수무기_";
+
+    /** 특수무기가 보관함에 적립되었을 때 플레이어에게 보내는 안내. */
+    public static final String STORED_MESSAGE = "#FFD3A8[특수무기] #A8E6B8획득한 특수무기는 보관함에 보관되었습니다. §7(/특수무기)";
 
     static {
         WEAPON_TO_TICKET.put("폭파광", "기타_특수무기획득권_폭파광");
@@ -74,6 +80,7 @@ public class SpecialWeaponTicketMapper {
     public static ItemStack toTicket(ItemStack original) {
         if (original == null) return null;
 
+        if (!isSpecialWeapon(original)) return null;
         String ticketId = findTicketId(original);
         if (ticketId == null) return null;
 
@@ -86,6 +93,57 @@ public class SpecialWeaponTicketMapper {
 
         ticket.setAmount(original.getAmount());
         return ticket;
+    }
+
+    /** 특수무기 실물인지 확인한다. MMOItems ID 가 "특수무기_" 로 시작하거나 이름에 [특수무기] 가 붙어 있어야 한다. */
+    public static boolean isSpecialWeapon(ItemStack item) {
+        if (item == null) return false;
+        String id = MMOItems.getID(item);
+        if (id != null && id.startsWith(WEAPON_ID_PREFIX)) return true;
+        ItemMeta meta = item.getItemMeta();
+        return meta != null && meta.hasDisplayName() && normalize(meta.getDisplayName()).contains("[특수무기]");
+    }
+
+    /**
+     * 지급할 아이템 중 특수무기와 획득권은 EtCetera 특수무기 보관함(/특수무기)에 개수로 적립하고,
+     * 나머지 아이템만 rest 에 담아 돌려준다. 적립한 무기는 stored 에 "무기 이름 -> 개수"로 담긴다.
+     */
+    public static StoreResult storeToStorage(Player player, List<ItemStack> items) {
+        StoreResult result = new StoreResult();
+        for (ItemStack item : items) {
+            if (item == null) continue;
+            String storageName = storageNameOfItem(item);
+            if (storageName == null) {
+                result.rest.add(item);
+                continue;
+            }
+            SpecialWeaponStorageRepository.getInstance().add(
+                    player.getUniqueId().toString(), player.getName(), storageName, item.getAmount());
+            result.stored.merge(storageName, item.getAmount(), Integer::sum);
+        }
+        return result;
+    }
+
+    /**
+     * 특수무기 실물이나 획득권이면 보관함에 쓰는 무기 이름을, 아니면 null 을 돌려준다.
+     * 획득권 MMOItems 아이템이 없어도 이름을 찾을 수 있도록 아이템을 새로 만들지 않는다.
+     */
+    public static String storageNameOfItem(ItemStack item) {
+        if (item == null) return null;
+        String id = MMOItems.getID(item);
+        if (isTicket(id)) return storageNameOf(id);
+        if (!isSpecialWeapon(item)) return null;
+        String ticketId = findTicketId(item);
+        return ticketId == null ? null : storageNameOf(ticketId);
+    }
+
+    public static final class StoreResult {
+        public final List<ItemStack> rest = new ArrayList<>();
+        public final Map<String, Integer> stored = new LinkedHashMap<>();
+
+        public boolean hasStored() {
+            return !stored.isEmpty();
+        }
     }
 
     /**

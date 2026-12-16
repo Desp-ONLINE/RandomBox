@@ -19,6 +19,8 @@ import org.bson.Document;
 import org.desp.randomBox.boxUtils.BoxUtils;
 import org.desp.randomBox.boxUtils.DateUtils;
 import org.desp.randomBox.boxUtils.ImmortalMasteryBookMapper;
+import org.desp.randomBox.boxUtils.SpecialWeaponTicketMapper;
+import com.binggre.binggreapi.utils.ColorManager;
 import org.desp.randomBox.command.ForcedRewardCommand;
 import org.desp.randomBox.database.BoxDataRepository;
 import org.desp.randomBox.database.ForcedRewardRepository;
@@ -237,7 +239,14 @@ public class BoxConfirmListener implements Listener {
                     Bukkit.getScheduler().runTaskLater(RandomBox.getInstance(), () -> {
                         try {
                             logger.info("[RandomBox-Debug] (" + seq + "/" + totalJobs + ") sendReward 시도 — item=" + job.drawItemId + ", rewardSize=" + job.reward.size());
-                            BoxUtils.sendReward(box_id, job.reward, player);
+                            // 특수무기는 실물 대신 보관함에 획득권 개수로 적립하고, 나머지만 메일로 보낸다.
+                            SpecialWeaponTicketMapper.StoreResult storeResult = SpecialWeaponTicketMapper.storeToStorage(player, job.reward);
+                            if (storeResult.hasStored() && player.isOnline()) {
+                                player.sendMessage(ColorManager.format(SpecialWeaponTicketMapper.STORED_MESSAGE));
+                            }
+                            if (!storeResult.rest.isEmpty()) {
+                                BoxUtils.sendReward(box_id, storeResult.rest, player);
+                            }
                             logger.info("[RandomBox-Debug] (" + seq + "/" + totalJobs + ") sendReward 완료");
                         } catch (Exception e) {
                             logger.warning("[RandomBox-Debug] (" + seq + "/" + totalJobs + ") sendReward 실패: " + e.getClass().getSimpleName() + " — " + e.getMessage());

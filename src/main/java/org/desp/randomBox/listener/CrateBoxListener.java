@@ -24,7 +24,6 @@ import org.desp.randomBox.crate.QuestCompat;
 import org.desp.randomBox.crate.opening.OpeningSession;
 import org.desp.randomBox.database.CrateBoxRepository;
 import org.desp.randomBox.database.ItemDrawRepository;
-import org.desp.randomBox.database.SpecialWeaponStorageRepository;
 import org.desp.randomBox.dto.CrateBoxDto;
 import org.desp.randomBox.dto.ItemDrawLogDto;
 import org.dople.dataSync.inventory.InventorySyncListener;
@@ -157,14 +156,11 @@ public class CrateBoxListener implements Listener {
             }
 
             for (ItemStack g : given) {
-                // 특수무기 획득권은 실물 대신 EtCetera 특수무기 보관함(/특수무기)에 개수로 적립한다.
-                String storageName = SpecialWeaponTicketMapper.storageNameOf(MMOItems.getID(g));
-                if (storageName != null) {
-                    SpecialWeaponStorageRepository.getInstance().add(
-                            player.getUniqueId().toString(), player.getName(), storageName, g.getAmount());
+                // 특수무기는 실물 대신 EtCetera 특수무기 보관함(/특수무기)에 획득권 개수로 적립한다.
+                SpecialWeaponTicketMapper.StoreResult storeResult = SpecialWeaponTicketMapper.storeToStorage(player, List.of(g));
+                stacks.addAll(storeResult.rest);
+                if (storeResult.hasStored()) {
                     storedSpecialWeapon = true;
-                } else {
-                    stacks.add(g);
                 }
 
                 String itemName = g.getItemMeta() != null && g.getItemMeta().hasDisplayName()
@@ -183,7 +179,7 @@ public class CrateBoxListener implements Listener {
             player.sendMessage("§c 보상이 비어 있습니다. 관리자에게 문의하세요.");
         }
         if (storedSpecialWeapon) {
-            player.sendMessage(ColorManager.format("#FFD3A8[특수무기] #A8E6B8획득한 특수무기는 보관함에 보관되었습니다. §7(/특수무기)"));
+            player.sendMessage(ColorManager.format(SpecialWeaponTicketMapper.STORED_MESSAGE));
         }
 
         if (!stacks.isEmpty()) {
